@@ -720,7 +720,9 @@ function calcularResumenPreventa(prop) {
   var valor_compra = prop.valor_compra || 0;
   var valor_venta_estimado = prop.valor_venta_estimado || 0;
 
-  var total_pagado = enganche + (mensualidades_pagadas * monto_mensualidad);
+  var total_pagado = (prop.pagos && prop.pagos.length > 0)
+    ? prop.pagos.reduce(function(s, p) { return s + (p.monto || 0); }, 0)
+    : enganche + (mensualidades_pagadas * monto_mensualidad);
   var porcentaje_pagado = mensualidades_total > 0
     ? (mensualidades_pagadas / mensualidades_total) * 100
     : 0;
