@@ -2126,6 +2126,17 @@ function exportarEdoCuentaPDF() {
   doc.text('Total Abonos: ' + formatCurrencyInt(data.sumIngresos, data.moneda), 14, finalY + 12);
   doc.text('Saldo Final: ' + formatCurrencyInt(data.saldoFinal, data.moneda), 14, finalY + 18);
 
+  // Page numbers
+  var totalPages = doc.internal.getNumberOfPages();
+  var pgW = doc.internal.pageSize.getWidth();
+  var pgH = doc.internal.pageSize.getHeight();
+  for (var pi = 1; pi <= totalPages; pi++) {
+    doc.setPage(pi);
+    doc.setFontSize(8);
+    doc.setFont(undefined, 'normal');
+    doc.text('Página ' + pi + ' de ' + totalPages, pgW - 14, pgH - 6, { align: 'right' });
+  }
+
   var filename = 'EDC_' + data.cuenta.nombre.replace(/ /g, '_') + '_' + new Date().toISOString().slice(0, 10) + '.pdf';
   doc.save(filename);
   showToast('PDF del Estado de Cuenta exportado.', 'success');

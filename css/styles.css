@@ -1809,6 +1809,14 @@
 }
 
 /* ── Print Styles (for modal printing) ── */
+@page {
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    font-size: 9pt;
+    color: #666;
+  }
+}
+
 @media print {
   /* Reset auto-zoom for printing */
   html {
