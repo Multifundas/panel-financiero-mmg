@@ -1807,13 +1807,29 @@ function filterEstadoCuenta() {
   // Sort chronologically (oldest first) to calculate running balance
   filtered.sort(function(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
 
-  // Saldo de apertura: preferir los campos explicitos de la cuenta (fecha_saldo_inicial,
-  // saldo_inicial). Solo caer en _getSaldoApertura (que infiere desde historial) si
-  // esos campos no estan definidos. Esto evita que el EDC muestre la fecha del primer
-  // cierre en lugar de la fecha real de apertura ingresada por el usuario.
+  // Saldo de apertura: si hay filtro desde-fecha, calcular saldo al cierre del dia anterior.
+  // Si no hay filtro, usar los campos explicitos de la cuenta (o inferir desde historial).
   var apertura = _getSaldoApertura(cuenta);
-  var saldoInicial = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : apertura.saldo;
-  var fechaSaldoInicial = cuenta.fecha_saldo_inicial || apertura.fecha;
+  var saldoInicial, fechaSaldoInicial, labelSaldoInicial;
+  if (fDesde) {
+    var saldoAntes = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : apertura.saldo;
+    var eventosOrdenados = eventos.slice().sort(function(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
+    eventosOrdenados.forEach(function(e) {
+      if (e.fecha >= fDesde) return;
+      if (e.esCierre) saldoAntes = e.cierreSaldoFinal;
+      else if (e.tipo === 'ingreso') saldoAntes += e.monto;
+      else if (e.tipo === 'gasto') saldoAntes -= e.monto;
+    });
+    var dAntes = new Date(fDesde + 'T00:00:00');
+    dAntes.setDate(dAntes.getDate() - 1);
+    saldoInicial = saldoAntes;
+    fechaSaldoInicial = dAntes.toISOString().slice(0, 10);
+    labelSaldoInicial = 'Saldo Inicial';
+  } else {
+    saldoInicial = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : apertura.saldo;
+    fechaSaldoInicial = cuenta.fecha_saldo_inicial || apertura.fecha;
+    labelSaldoInicial = 'Saldo de Apertura';
+  }
 
   // Calculate totals from filtered movements (exclude cierres)
   var sumIngresos = 0, sumGastos = 0;
@@ -1831,7 +1847,7 @@ function filterEstadoCuenta() {
   // Build first row: Saldo de Apertura
   var filaInicial = '<tr style="background:rgba(16,185,129,0.08);font-weight:700;">' +
     '<td style="white-space:nowrap;color:var(--text-primary);">' + (fechaSaldoInicial ? formatDate(fechaSaldoInicial) : '\u2014') + '</td>' +
-    '<td style="font-size:17px;color:var(--text-primary);"><i class="fas fa-flag" style="margin-right:6px;color:var(--accent-green);"></i>Saldo de Apertura</td>' +
+    '<td style="font-size:17px;color:var(--text-primary);"><i class="fas fa-flag" style="margin-right:6px;color:var(--accent-green);"></i>' + labelSaldoInicial + '</td>' +
     '<td></td>' +
     '<td></td>' +
     '<td style="text-align:right;font-weight:800;color:var(--text-primary);">' + formatCurrencyInt(saldoInicial, moneda) + '</td>' +
@@ -1923,7 +1939,7 @@ function filterEstadoCuenta() {
     '<th style="white-space:nowrap;">Fecha</th><th>Descripcion</th><th style="text-align:right;">Cargo</th><th style="text-align:right;">Abono</th><th style="text-align:right;">Saldo</th><th style="text-align:center;width:80px;"></th>' +
     '</tr></thead><tbody>' + filaInicial + rows.join('') + '</tbody></table></div>' +
     '<div style="margin-top:16px;padding:12px;border-radius:8px;background:var(--bg-base);display:grid;grid-template-columns:' + (esInversion ? '1fr 1fr 1fr 1fr 1fr' : '1fr 1fr 1fr 1fr') + ';gap:12px;">' +
-    '<div style="text-align:center;"><div style="font-size:16px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Saldo de Apertura</div><div style="font-size:18px;font-weight:800;color:var(--text-primary);">' + formatCurrencyInt(saldoInicial, moneda) + '</div></div>' +
+    '<div style="text-align:center;"><div style="font-size:16px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">' + labelSaldoInicial + '</div><div style="font-size:18px;font-weight:800;color:var(--text-primary);">' + formatCurrencyInt(saldoInicial, moneda) + '</div></div>' +
     '<div style="text-align:center;"><div style="font-size:16px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Total Cargos</div><div style="font-size:18px;font-weight:800;color:var(--accent-red);">' + formatCurrencyInt(sumGastos, moneda) + '</div></div>' +
     '<div style="text-align:center;"><div style="font-size:16px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Total Abonos</div><div style="font-size:18px;font-weight:800;color:var(--text-primary);">' + formatCurrencyInt(sumIngresos, moneda) + '</div></div>' +
     '<div style="text-align:center;"><div style="font-size:16px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Saldo Final</div><div style="font-size:18px;font-weight:800;color:var(--accent-blue);">' + formatCurrencyInt(saldoFinal, moneda) + '</div></div>' +
