@@ -2006,15 +2006,32 @@ function _buildEdoCuentaData() {
   filtered.sort(function(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
 
   var aperturaExport = _getSaldoApertura(cuenta);
-  var saldoInicial = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : aperturaExport.saldo;
-  var fechaAperturaExport = cuenta.fecha_saldo_inicial || aperturaExport.fecha;
+  var saldoInicial, fechaAperturaExport, labelAperturaExport;
+  if (fDesde) {
+    var saldoAntes = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : aperturaExport.saldo;
+    var eventosOrdExp = eventos.slice().sort(function(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
+    eventosOrdExp.forEach(function(e) {
+      if (e.fecha >= fDesde) return;
+      if (e.esCierre) saldoAntes = e.cierreSaldoFinal;
+      else if (e.tipo === 'ingreso') saldoAntes += e.monto;
+      else if (e.tipo === 'gasto') saldoAntes -= e.monto;
+    });
+    var dAntesExp = new Date(fDesde + 'T00:00:00');
+    dAntesExp.setDate(dAntesExp.getDate() - 1);
+    saldoInicial = saldoAntes;
+    fechaAperturaExport = dAntesExp.toISOString().slice(0, 10);
+    labelAperturaExport = 'Saldo Inicial';
+  } else {
+    saldoInicial = (cuenta.saldo_inicial != null) ? cuenta.saldo_inicial : aperturaExport.saldo;
+    fechaAperturaExport = cuenta.fecha_saldo_inicial || aperturaExport.fecha;
+    labelAperturaExport = 'Saldo de Apertura';
+  }
   var saldoRunning = saldoInicial;
   var sumIngresos = 0, sumGastos = 0;
 
   // Build rows array with running balance
   var rows = [];
-  // First row: Saldo de Apertura
-  rows.push({ fecha: fechaAperturaExport, descripcion: 'Saldo de Apertura', cargo: '', abono: '', saldo: saldoInicial, esCierre: false, esApertura: true });
+  rows.push({ fecha: fechaAperturaExport, descripcion: labelAperturaExport, cargo: '', abono: '', saldo: saldoInicial, esCierre: false, esApertura: true });
 
   filtered.forEach(function(e) {
     if (e.esCierre) {
@@ -2033,7 +2050,8 @@ function _buildEdoCuentaData() {
   return {
     cuenta: cuenta, moneda: moneda, instNombre: instNombre,
     rows: rows, saldoInicial: saldoInicial, saldoFinal: saldoRunning,
-    sumIngresos: sumIngresos, sumGastos: sumGastos
+    sumIngresos: sumIngresos, sumGastos: sumGastos,
+    labelSaldoInicial: labelAperturaExport
   };
 }
 
@@ -2103,7 +2121,7 @@ function exportarEdoCuentaPDF() {
   var finalY = doc.lastAutoTable.finalY + 8;
   doc.setFontSize(10);
   doc.setFont(undefined, 'bold');
-  doc.text('Saldo de Apertura: ' + formatCurrencyInt(data.saldoInicial, data.moneda), 14, finalY);
+  doc.text((data.labelSaldoInicial || 'Saldo de Apertura') + ': ' + formatCurrencyInt(data.saldoInicial, data.moneda), 14, finalY);
   doc.text('Total Cargos: ' + formatCurrencyInt(data.sumGastos, data.moneda), 14, finalY + 6);
   doc.text('Total Abonos: ' + formatCurrencyInt(data.sumIngresos, data.moneda), 14, finalY + 12);
   doc.text('Saldo Final: ' + formatCurrencyInt(data.saldoFinal, data.moneda), 14, finalY + 18);
@@ -2139,7 +2157,7 @@ function exportarEdoCuentaExcel() {
 
   // Summary
   wsData.push([]);
-  wsData.push(['', 'Saldo de Apertura', '', '', data.saldoInicial]);
+  wsData.push(['', data.labelSaldoInicial || 'Saldo de Apertura', '', '', data.saldoInicial]);
   wsData.push(['', 'Total Cargos', data.sumGastos, '', '']);
   wsData.push(['', 'Total Abonos', '', data.sumIngresos, '']);
   wsData.push(['', 'Saldo Final', '', '', data.saldoFinal]);
