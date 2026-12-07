@@ -449,7 +449,7 @@ function editMovimiento(id) {
   const isEdit = !!mov;
 
   // Transfers have a dedicated modal — standard form cannot handle them
-  if (isEdit && mov.tipo === 'transferencia') {
+  if (isEdit && mov.transferencia_id) {
     _editTransferenciaModal(mov, movimientos);
     return;
   }
