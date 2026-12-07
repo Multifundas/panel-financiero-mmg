@@ -384,6 +384,55 @@ function filterMovimientos() {
     '<td></td></tr>';
 }
 
+/* -- Modal for editing a transferencia (both legs updated together) -- */
+function _editTransferenciaModal(mov, movimientos) {
+  var cuentas = loadData(STORAGE_KEYS.cuentas) || [];
+  var ctaOrigen = cuentas.find(function(c) { return c.id === mov.cuenta_id; }) || {};
+  var contraparte = (movimientos || []).find(function(m) {
+    return m.transferencia_id === mov.transferencia_id && m.id !== mov.id;
+  });
+  var ctaContra = contraparte ? (cuentas.find(function(c) { return c.id === contraparte.cuenta_id; }) || {}) : {};
+  var formHTML =
+    '<form id="formEditTransferencia" onsubmit="saveEditTransferencia(event)">' +
+    '<input type="hidden" id="etTransferenciaId" value="' + (mov.transferencia_id || '') + '">' +
+    '<div style="background:var(--bg-secondary);border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--text-secondary);">' +
+    '<div style="margin-bottom:4px;"><b>De:</b> ' + (ctaOrigen.nombre || '—') + '</div>' +
+    '<div style="margin-bottom:4px;"><b>A:</b> ' + (ctaContra.nombre || '—') + '</div>' +
+    '<div><b>Monto:</b> ' + formatCurrencyInt(mov.monto, mov.moneda || 'MXN') + '</div>' +
+    '</div>' +
+    '<div class="form-group"><label class="form-label">Fecha *</label>' +
+    '<input type="date" id="etFecha" class="form-input" required value="' + (mov.fecha || '') + '"></div>' +
+    '<div class="form-group"><label class="form-label">Notas</label>' +
+    '<textarea id="etNotas" class="form-input" rows="2" style="resize:vertical;" placeholder="Notas adicionales...">' + (mov.notas || '') + '</textarea></div>' +
+    '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">' +
+    '<button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>' +
+    '<button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Guardar Cambios</button>' +
+    '</div></form>';
+  openModal('Editar Transferencia', formHTML, { noScroll: true });
+}
+
+function saveEditTransferencia(event) {
+  event.preventDefault();
+  var transferenciaId = document.getElementById('etTransferenciaId').value;
+  var fecha = document.getElementById('etFecha').value;
+  var notas = document.getElementById('etNotas').value.trim();
+  if (!fecha) { showToast('Por favor ingresa la fecha.', 'warning'); return; }
+  var movimientos = loadData(STORAGE_KEYS.movimientos) || [];
+  var updated = 0;
+  movimientos.forEach(function(m) {
+    if (m.transferencia_id === transferenciaId) {
+      m.fecha = fecha;
+      m.notas = notas;
+      updated++;
+    }
+  });
+  if (updated === 0) { showToast('No se encontró la transferencia.', 'error'); return; }
+  saveData(STORAGE_KEYS.movimientos, movimientos);
+  closeModal();
+  showToast('Transferencia actualizada (' + updated + ' movimientos).', 'success');
+  renderMovimientos();
+}
+
 /* -- Open modal to create or edit a movimiento -- */
 function editMovimiento(id) {
   const movimientos = loadData(STORAGE_KEYS.movimientos) || [];
@@ -398,6 +447,13 @@ function editMovimiento(id) {
   }
 
   const isEdit = !!mov;
+
+  // Transfers have a dedicated modal — standard form cannot handle them
+  if (isEdit && mov.tipo === 'transferencia') {
+    _editTransferenciaModal(mov, movimientos);
+    return;
+  }
+
   const titulo = isEdit ? 'Editar Movimiento' : 'Nuevo Movimiento';
 
   // Build cuenta options (only active)
